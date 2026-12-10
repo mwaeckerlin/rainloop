@@ -1,4 +1,10 @@
-# Changelog
+- 2026-12-10 **3.5.11**
+    - The guide separates webmail use, administration and development, with a password-file command supported by the headless PHP image.
+    - Transport warnings distinguish an unencrypted receiving connection from missing metadata and describe obsolete TLS in plain language.
+    - The transport plugin displays imported header metadata as literal text and ignores responses for a message that has been closed or replaced.
+    - The plugin init runs as the unprivileged user of the webmail and changes no owner. It refuses to start with `SM_DATA_UID` 0, with a running uid that differs from `SM_DATA_UID`, and with data of another owner, each with a message that names the correction.
+    - `php-gnupg` is compiled in the build stage of `mwaeckerlin/php-fpm` (PHP 8.6); where the release does not compile, its default branch is built.
+    - The tests build and remove the image through one script, and a push cancels the running pipeline of an earlier commit of the same branch.
 
 - 2026-11-01 **3.5.10**
     - The README names the admin password the way SnappyMail sets it: generated on the first call of the admin panel, written to `admin_password.txt` in the data volume, with `SNAPPYMAIL_ADMIN_PASSWORD` as the way to set one of your own. There is no default `12345` any more, so an operator following the old text could not log in

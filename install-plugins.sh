@@ -8,6 +8,12 @@
 # SM_DATA_UID      uid that owns the data (default 100, the snappymail
 #                  runtime user)
 #
+# The script never runs as root and changes no owner: it runs as the uid
+# SM_DATA_UID (the image runs as uid 100; another uid is set with `user:` of
+# the service), so everything it writes belongs to the user the webmail runs
+# as. It stops with a message when the running uid or the owner of the data
+# differs from SM_DATA_UID.
+#
 # Each of the following is written only when it is set; unset leaves
 # the data volume as it is:
 #
@@ -102,6 +108,35 @@ set_ini() {
     mv "$1.tmp" "$1"
 }
 
+# The data belongs to SM_DATA_UID and so does this process; nothing here
+# changes an owner, and nothing falls back to root.
+case "${UID_OWNER}" in
+    ""|*[!0-9]*) die_invalid SM_DATA_UID ;;
+esac
+# uid 0 is root: the init never writes as root, whatever user the container runs as
+case "${UID_OWNER}" in
+    *[!0]*) ;;
+    *)
+        echo "**** ERROR: SM_DATA_UID is ${UID_OWNER}, which is root — running as root is refused. Set SM_DATA_UID to the uid of the webmail user (default 100) and run the service as that uid." >&2
+        exit 1
+        ;;
+esac
+RUNNING_UID="$(id -u)"
+if [ "${RUNNING_UID}" != "${UID_OWNER}" ]; then
+    echo "**** ERROR: SM_DATA_UID is ${UID_OWNER}, but this container runs as uid ${RUNNING_UID} — refusing to start." >&2
+    echo "**** Run the service as that uid (user: \"${UID_OWNER}\"), or set SM_DATA_UID=${RUNNING_UID} when the data belongs to uid ${RUNNING_UID}." >&2
+    exit 1
+fi
+if [ -d "${DATA}" ]; then
+    FOREIGN="$(find "${DATA}" ! -user "${UID_OWNER}" 2>/dev/null | head -n 1)"
+    if [ -n "${FOREIGN}" ]; then
+        FOUND="$(stat -c '%u:%g' "${FOREIGN}")"
+        echo "**** ERROR: ${FOREIGN} belongs to uid:gid ${FOUND}, but SM_DATA_UID is ${UID_OWNER} — refusing to start." >&2
+        echo "**** Change the owner once: chown -R ${UID_OWNER}:<gid> <the data volume>, or run the service as uid ${FOUND%%:*} (user: \"${FOUND%%:*}\") and set SM_DATA_UID=${FOUND%%:*}." >&2
+        exit 1
+    fi
+fi
+
 mkdir -p "${PLUGINS}" "${CONFIGS}"
 
 # Install / refresh every bundled plugin.
@@ -150,5 +185,4 @@ if [ -n "${DOMAIN:-}" ]; then
     fi
 fi
 
-chown -R "${UID_OWNER}" "${DATA}"
 echo "**** SnappyMail plugin init done"

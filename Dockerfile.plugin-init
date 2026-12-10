@@ -16,4 +16,13 @@ COPY plugins/transport-security /opt/snappymail-plugins/transport-security
 COPY install-plugins.sh /usr/local/bin/install-plugins.sh
 RUN chmod +x /usr/local/bin/install-plugins.sh
 
+# Runs as the unprivileged user of the webmail (RUN_USER), so everything it
+# writes already belongs to the user the webmail runs as and no chown is
+# needed. The data directories belong to that user in the image: a new named
+# volume takes that ownership from the image when it is first mounted. /app/data
+# is the default of SNAPPYMAIL_DATA, /data the one of the e2e stack.
+RUN mkdir -p /app/data /data \
+    && $ALLOW_USER /app/data /data
+USER ${RUN_USER}
+
 ENTRYPOINT ["/usr/local/bin/install-plugins.sh"]

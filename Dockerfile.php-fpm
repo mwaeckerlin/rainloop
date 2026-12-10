@@ -124,15 +124,18 @@ RUN GNUPG_PHP=$(ls /app/snappymail/v/*/app/libraries/snappymail/pgp/gnupg.php) \
 # resolve it; fail loudly if the layout ever changes.
 RUN $ALLOW_USER /app/data
 
-# php-gnupg for SnappyMail's server-side OpenPGP, compiled against the PHP
-# of mwaeckerlin/php-fpm; gpgme execs the gpg binary, so it comes along.
-FROM php:fpm-alpine AS gnupg
-ADD --chmod=0755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions \
-    /usr/local/bin/install-php-extensions
-RUN apk add --no-cache gnupg \
-    && install-php-extensions gnupg \
-    && mkdir -p /root/gnupg \
-    && tar cph \
+# php-gnupg for SnappyMail's server-side OpenPGP, compiled in the build stage of
+# mwaeckerlin/php-fpm; from its PECL release where that compiles, else from its
+# default branch (PHP 8.6); gpgme execs the gpg binary, so it comes along
+FROM mwaeckerlin/php-fpm:build AS gnupg
+RUN apk add --no-cache gnupg gpgme-dev
+RUN install-php-extensions gnupg \
+    || { mkdir /tmp/gnupg \
+         && curl -fsSL https://codeload.github.com/php-gnupg/php-gnupg/tar.gz/master | tar xz -C /tmp/gnupg --strip-components=1 \
+         && docker-php-ext-configure /tmp/gnupg --with-gnupg \
+         && docker-php-ext-install /tmp/gnupg; }
+RUN mkdir -p /root/gnupg
+RUN tar cph \
         "$(php-config --extension-dir)/gnupg.so" \
         /usr/local/etc/php/conf.d/docker-php-ext-gnupg.ini \
         /usr/bin/gpg /usr/bin/gpg-agent /usr/bin/gpgconf \

@@ -5,18 +5,22 @@
 
 	const BANNER_ID = 'transport-security-banner';
 
-	// Map an X-Transport-Security value to a banner, or null for a
-	// modern-TLS mail that needs no warning.
+	// Describe the last connection to the receiving mail server.
+	// Modern TLS needs no warning; absent metadata leaves it unknown.
 	const classify = raw => {
 		const v = (raw || '').trim();
-		if (!v || 'none' === v.toLowerCase()) {
+		if (!v) {
+			return { level: 'weak',
+				text: '⚠ Transport encryption information is unavailable.' };
+		}
+		if ('none' === v.toLowerCase()) {
 			return { level: 'insecure',
-				text: '⚠ This message was transported UNENCRYPTED' };
+				text: '⚠ The connection to this mail server was unencrypted.' };
 		}
 		const m = v.match(/TLSv([0-9.]+)/i);
 		if (m && parseFloat(m[1]) < 1.2) {
 			return { level: 'weak',
-				text: '⚠ Obsolete transport encryption: ' + v };
+				text: '⚠ The last connection to this mail server used an obsolete TLS version: ' + v };
 		}
 		return null;
 	};
@@ -31,9 +35,11 @@
 		if (!info) {
 			return;
 		}
-		const el = Element.fromHTML(
-			'<div id="' + BANNER_ID + '" class="transport-security transport-'
-			+ info.level + '" role="alert">' + info.text + '</div>');
+		const el = document.createElement('div');
+		el.id = BANNER_ID;
+		el.className = 'transport-security transport-' + info.level;
+		el.setAttribute('role', 'alert');
+		el.textContent = info.text;
 		host.prepend(el);
 	};
 
@@ -46,7 +52,9 @@
 		if (!view.message || !view.message.subscribe) {
 			return;
 		}
+		let requestVersion = 0;
 		view.message.subscribe(msg => {
+			const version = ++requestVersion;
 			removeBanner(root);
 			if (!msg) {
 				return;
@@ -54,7 +62,7 @@
 			const folder = msg.folder,
 				uid = ('function' === typeof msg.uid) ? msg.uid() : msg.uid;
 			rl.pluginRemoteRequest((iError, oData) => {
-				if (iError || !oData || !oData.Result) {
+				if (version !== requestVersion || iError || !oData || !oData.Result) {
 					return;
 				}
 				showBanner(root, classify(oData.Result.value));
