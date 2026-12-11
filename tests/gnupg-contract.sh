@@ -28,4 +28,15 @@ else
     STATUS=1
 fi
 
+# SnappyMail's factory builds the php-gnupg backend when the extension is there;
+# its CLI backend calls shell_exec, which mwaeckerlin/php-fpm disables
+factory=$(docker run --rm --pull=never --network none --entrypoint /usr/bin/php "${IMAGE}" -r \
+    'echo file_get_contents(glob("/app/snappymail/v/*/app/libraries/snappymail/pgp/gnupg.php")[0]);' 2>&1)
+if grep -A1 'if (PECL::isSupported()) {' <<< "${factory}" | grep -q 'new PECL(\$homedir)'; then
+    echo "  PASS  pecl_backend_preferred"
+else
+    echo "  FAIL  pecl_backend_preferred: $(grep -A1 'isSupported()) {' <<< "${factory}")"
+    STATUS=1
+fi
+
 exit "${STATUS}"

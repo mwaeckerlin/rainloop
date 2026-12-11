@@ -109,13 +109,14 @@ RUN GNUPG_PHP=$(ls /app/snappymail/v/*/app/libraries/snappymail/pgp/gnupg.php) \
     && grep -q 'if (GPG::isSupported()) {' "$GNUPG_PHP" \
     && sed -i \
         -e 's/if (GPG::isSupported()) {/if (__CLIGPG__::isSupported()) {/' \
-        -e 's/static::\$instance = new GPG(\$homedir);/static::$instance = new __CLIGPG__($homedir);/' \
+        -e 's/= new GPG(\$homedir);/= new __CLIGPG__($homedir);/' \
         -e 's/else if (PECL::isSupported()) {/else if (GPG::isSupported()) {/' \
-        -e 's/static::\$instance = new PECL(\$homedir);/static::$instance = new GPG($homedir);/' \
+        -e 's/= new PECL(\$homedir);/= new GPG($homedir);/' \
         -e 's/if (__CLIGPG__::isSupported()) {/if (PECL::isSupported()) {/' \
-        -e 's/static::\$instance = new __CLIGPG__(\$homedir);/static::$instance = new PECL($homedir);/' \
+        -e 's/= new __CLIGPG__(\$homedir);/= new PECL($homedir);/' \
         "$GNUPG_PHP" \
-    && grep -q 'if (PECL::isSupported()) {' "$GNUPG_PHP" \
+    && grep -A1 'if (PECL::isSupported()) {' "$GNUPG_PHP" | grep -q '= new PECL(\$homedir);' \
+    && grep -A1 'else if (GPG::isSupported()) {' "$GNUPG_PHP" | grep -q '= new GPG(\$homedir);' \
     && echo "**** SnappyMail GnuPG backend patched: PECL (php-gnupg) enabled + preferred"
 
 # Bake the transport-security plugin into the shipped plugin directory
