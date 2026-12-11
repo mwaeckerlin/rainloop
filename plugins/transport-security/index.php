@@ -1,8 +1,8 @@
 <?php
 
 /**
- * SnappyMail plugin: surface the transport encryption of an incoming
- * mail in the message view.
+ * Show the transport encryption recorded for the last connection to
+ * the receiving mail server in SnappyMail's message view.
  *
  * The mailservice MX stamps a machine-readable `X-Transport-Security`
  * header on every incoming mail (rspamd, from the postfix TLS session):
@@ -10,12 +10,11 @@
  *   TLSv1.0 / TLSv1.1   — obsolete protocol
  *   none                — the sender delivered in the clear
  *
- * This plugin reads that header for the opened message (server-side, via
- * IMAP — the frontend never sees a value the server did not vouch for)
- * and the bundled message.js renders a coloured banner: red for
- * cleartext, orange for an obsolete TLS version, nothing for TLS 1.2+.
- * So the user can tell at a glance which correspondents deliver
- * insecurely and warn them.
+ * The plugin reads the opened message's stored header through IMAP.
+ * message.js shows red for cleartext, orange for an obsolete TLS
+ * version or missing metadata, and no banner for TLS 1.2+.
+ * The header describes one connection, not the message's entire route.
+ * Imported messages can lack this MX-generated metadata.
  */
 
 use RainLoop\Plugins\AbstractPlugin;
@@ -31,7 +30,7 @@ class TransportSecurityPlugin extends AbstractPlugin
 		REQUIRED    = '2.28.0',
 		CATEGORY    = 'Security',
 		LICENSE     = 'GPL-3.0',
-		DESCRIPTION = 'Marks how securely each incoming mail was transported (X-Transport-Security), red for cleartext.';
+		DESCRIPTION = 'Shows transport encryption recorded for the last connection to this mail server.';
 
 	public function Init(): void
 	{
@@ -75,7 +74,7 @@ class TransportSecurityPlugin extends AbstractPlugin
 					\MailSo\Imap\Enumerations\FetchType::BODY_HEADER
 				);
 				if (\is_string($sHeaders) &&
-					\preg_match('/^X-Transport-Security:\s*(.+)$/im', $sHeaders, $m)) {
+					\preg_match('/^X-Transport-Security:[ \t]*([^\r\n]*)/im', $sHeaders, $m)) {
 					$sValue = \trim($m[1]);
 					break;
 				}

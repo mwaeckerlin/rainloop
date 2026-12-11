@@ -1,6 +1,6 @@
 {
   "name": "@mwaeckerlin/snappymail",
-  "version": "3.5.7",
+  "version": "3.5.12",
   "scripts": {
     "build": "docker compose build",
     "start": "docker compose up --build --force-recreate --remove-orphans",
@@ -9,7 +9,9 @@
     "stop": "docker compose down",
     "deploy": "docker compose push snappymail snappymail-proxy",
     "build:unsigned": "SKIP_GPG_VERIFY=1 docker compose build",
-    "test": "bash tests/build-verification.sh && npm run build && bash tests/gnupg-contract.sh mwaeckerlin/snappymail:php-fpm && npm run test:env",
-    "test:env": "bash tests/env-config.sh"
+    "test": "npm run test:docs && bash tests/build-verification.sh && bash tests/with-image.sh gnupg-contract.sh env-config.sh",
+    "test:docs": "bash tests/docs-contract.sh",
+    "test:gnupg": "bash tests/with-image.sh gnupg-contract.sh",
+    "test:env": "bash tests/with-image.sh env-config.sh"
   }
 }

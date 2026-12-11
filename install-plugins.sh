@@ -8,6 +8,12 @@
 # SM_DATA_UID      uid that owns the data (default 100, the snappymail
 #                  runtime user)
 #
+# The script never runs as root and changes no owner: it runs as the uid
+# SM_DATA_UID (the image runs as uid 100; another uid is set with `user:` of
+# the service), so everything it writes belongs to the user the webmail runs
+# as. It stops with a message when the running uid or the owner of the data
+# differs from SM_DATA_UID.
+#
 # Each of the following is written only when it is set; unset leaves
 # the data volume as it is:
 #
@@ -18,6 +24,11 @@
 # IMAP_HOST, IMAP_PORT, IMAP_SECURE  IMAP server of DOMAIN
 # SMTP_HOST, SMTP_PORT, SMTP_SECURE  SMTP server of DOMAIN
 #                            (*_SECURE: None, SSL or TLS)
+# SIEVE_HOST, SIEVE_PORT, SIEVE_SECURE  ManageSieve server of DOMAIN.
+#                            Setting SIEVE_HOST switches the filter
+#                            settings of the webmail on; without it the
+#                            user sees no filter screen at all.
+#                            SIEVE_PORT defaults to 4190.
 set -eu
 
 DATA="${SNAPPYMAIL_DATA:-/app/data}"
@@ -65,12 +76,15 @@ case "${SNAPPYMAIL_ADMIN_PASSWORD:-}" in
 "*) die_invalid SNAPPYMAIL_ADMIN_PASSWORD ;;
 esac
 check DOMAIN    '[!A-Za-z0-9.-]'
-check IMAP_HOST '[!A-Za-z0-9._-]'
-check SMTP_HOST '[!A-Za-z0-9._-]'
+check IMAP_HOST  '[!A-Za-z0-9._-]'
+check SMTP_HOST  '[!A-Za-z0-9._-]'
+check SIEVE_HOST '[!A-Za-z0-9._-]'
 check_port IMAP_PORT
 check_port SMTP_PORT
+check_port SIEVE_PORT
 check_secure IMAP_SECURE
 check_secure SMTP_SECURE
+check_secure SIEVE_SECURE
 
 # set_ini FILE SECTION KEY VALUE: set KEY = "VALUE" inside [SECTION], or
 # at the top of FILE when SECTION is empty; every other line stays.
@@ -93,6 +107,35 @@ set_ini() {
         }' "$1" > "$1.tmp"
     mv "$1.tmp" "$1"
 }
+
+# The data belongs to SM_DATA_UID and so does this process; nothing here
+# changes an owner, and nothing falls back to root.
+case "${UID_OWNER}" in
+    ""|*[!0-9]*) die_invalid SM_DATA_UID ;;
+esac
+# uid 0 is root: the init never writes as root, whatever user the container runs as
+case "${UID_OWNER}" in
+    *[!0]*) ;;
+    *)
+        echo "**** ERROR: SM_DATA_UID is ${UID_OWNER}, which is root — running as root is refused. Set SM_DATA_UID to the uid of the webmail user (default 100) and run the service as that uid." >&2
+        exit 1
+        ;;
+esac
+RUNNING_UID="$(id -u)"
+if [ "${RUNNING_UID}" != "${UID_OWNER}" ]; then
+    echo "**** ERROR: SM_DATA_UID is ${UID_OWNER}, but this container runs as uid ${RUNNING_UID} — refusing to start." >&2
+    echo "**** Run the service as that uid (user: \"${UID_OWNER}\"), or set SM_DATA_UID=${RUNNING_UID} when the data belongs to uid ${RUNNING_UID}." >&2
+    exit 1
+fi
+if [ -d "${DATA}" ]; then
+    FOREIGN="$(find "${DATA}" ! -user "${UID_OWNER}" 2>/dev/null | head -n 1)"
+    if [ -n "${FOREIGN}" ]; then
+        FOUND="$(stat -c '%u:%g' "${FOREIGN}")"
+        echo "**** ERROR: ${FOREIGN} belongs to uid:gid ${FOUND}, but SM_DATA_UID is ${UID_OWNER} — refusing to start." >&2
+        echo "**** Change the owner once: chown -R ${UID_OWNER}:<gid> <the data volume>, or run the service as uid ${FOUND%%:*} (user: \"${FOUND%%:*}\") and set SM_DATA_UID=${FOUND%%:*}." >&2
+        exit 1
+    fi
+fi
 
 mkdir -p "${PLUGINS}" "${CONFIGS}"
 
@@ -122,7 +165,9 @@ if [ -n "${DOMAIN:-}" ]; then
     mkdir -p "${DOMAINS}"
     DOMAIN_INI="${DOMAINS}/${DOMAIN}.ini"
     for setting in IMAP_HOST:imap_host IMAP_PORT:imap_port IMAP_SECURE:imap_secure \
-                   SMTP_HOST:smtp_host SMTP_PORT:smtp_port SMTP_SECURE:smtp_secure; do
+                   SMTP_HOST:smtp_host SMTP_PORT:smtp_port SMTP_SECURE:smtp_secure \
+                   SIEVE_HOST:sieve_host SIEVE_PORT:sieve_port \
+                   SIEVE_SECURE:sieve_secure; do
         var="${setting%%:*}"
         key="${setting#*:}"
         eval "value=\${${var}:-}"
@@ -130,7 +175,14 @@ if [ -n "${DOMAIN:-}" ]; then
         set_ini "${DOMAIN_INI}" "" "${key}" "${value}"
         echo "**** ${DOMAIN}: ${key} = ${value}"
     done
+    # A ManageSieve host is only reachable for the user once the domain
+    # allows sieve scripts — the webmail hides the whole filter screen
+    # otherwise, and the port falls back to dovecot's 4190.
+    if [ -n "${SIEVE_HOST:-}" ]; then
+        set_ini "${DOMAIN_INI}" "" sieve_use On
+        [ -n "${SIEVE_PORT:-}" ] || set_ini "${DOMAIN_INI}" "" sieve_port 4190
+        echo "**** ${DOMAIN}: sieve_use = On"
+    fi
 fi
 
-chown -R "${UID_OWNER}" "${DATA}"
 echo "**** SnappyMail plugin init done"

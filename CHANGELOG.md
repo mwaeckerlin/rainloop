@@ -1,8 +1,27 @@
-# Changelog
+- 2026-12-11 **3.5.12**
+    - The admin login of the webmail works again with SnappyMail 3.3.1. Its GnuPG factory stores the backend under a new name, so the build patch swapped only the conditions and built the CLI backend where the php-gnupg backend belonged; that backend calls `shell_exec`, which the PHP image disables, and every admin login ended with «Call to undefined function shell_exec()». The patch now swaps the constructors whatever they are assigned to, the build fails when a branch builds the wrong backend, and the gnupg contract test reads the factory in the image.
 
-- 2026-10-24 **3.5.7**
+- 2026-12-10 **3.5.11**
+    - The guide separates webmail use, administration and development, with a password-file command supported by the headless PHP image.
+    - Transport warnings distinguish an unencrypted receiving connection from missing metadata and describe obsolete TLS in plain language.
+    - The transport plugin displays imported header metadata as literal text and ignores responses for a message that has been closed or replaced.
+    - The plugin init runs as the unprivileged user of the webmail and changes no owner. It refuses to start with `SM_DATA_UID` 0, with a running uid that differs from `SM_DATA_UID`, and with data of another owner, each with a message that names the correction.
+    - `php-gnupg` is compiled in the build stage of `mwaeckerlin/php-fpm` (PHP 8.6); where the release does not compile, its default branch is built.
+    - The tests build and remove the image through one script, and a push cancels the running pipeline of an earlier commit of the same branch.
+
+- 2026-11-01 **3.5.10**
+    - The README names the admin password the way SnappyMail sets it: generated on the first call of the admin panel, written to `admin_password.txt` in the data volume, with `SNAPPYMAIL_ADMIN_PASSWORD` as the way to set one of your own. There is no default `12345` any more, so an operator following the old text could not log in
+    - The comment of the build workflow names what the version line 1 publishes today: `rainloop:php-fpm` and `nginx` without a suffix beside `php-fpm-1` and `nginx-1`
+
+- 2026-10-30 **3.5.9**
+    - The init container configures ManageSieve for the mail domain from `SIEVE_HOST`, `SIEVE_PORT` (default 4190) and `SIEVE_SECURE`, and the host alone allows sieve scripts for that domain. A domain without it offers no filter settings in the webmail, so a user can write no filter at all
+
+- 2026-10-23 **3.5.8**
     - The build takes the newest SnappyMail release that carries its tarball: v2.38.2.1 was published without any file, `releases/latest` pointed at it and every build failed with 404; a release whose files are still missing is skipped until they are there
     - The test of the settings from the environment no longer fails at random: it piped the stored file into `grep -q`, which failed whenever `grep` stopped reading first and `cat` died on the closed pipe
+
+- 2026-10-22 **3.5.7**
+    - The version line 3 is published as `mwaeckerlin/snappymail:php-fpm-3` and `nginx-3` from the branch `3`, which the weekly run rebuilds like the lines 1 and 2; before, the line 3 had no tag of its own
 
 - 2026-10-22 **3.5.6**
     - The weekly run also rebuilds the version line 2, `mwaeckerlin/snappymail:php-fpm-2` and `nginx-2`, so it gets the security fixes of its base images like the line 1
