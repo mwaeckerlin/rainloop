@@ -1,3 +1,6 @@
+- 2026-12-12 **3.5.13**
+    - The transport warning shows again with SnappyMail 3.3.1. The plugin asked the mail client whether it was logged in, a method SnappyMail 3 has moved to the IMAP client, so every request ended with an error and the message view showed no warning; the plugin now asks the IMAP client.
+
 - 2026-12-11 **3.5.12**
     - The admin login of the webmail works again with SnappyMail 3.3.1. Its GnuPG factory stores the backend under a new name, so the build patch swapped only the conditions and built the CLI backend where the php-gnupg backend belonged; that backend calls `shell_exec`, which the PHP image disables, and every admin login ended with «Call to undefined function shell_exec()». The patch now swaps the constructors whatever they are assigned to, the build fails when a branch builds the wrong backend, and the gnupg contract test reads the factory in the image.
 

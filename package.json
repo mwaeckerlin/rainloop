@@ -1,6 +1,6 @@
 {
   "name": "@mwaeckerlin/snappymail",
-  "version": "3.5.12",
+  "version": "3.5.13",
   "scripts": {
     "build": "docker compose build",
     "start": "docker compose up --build --force-recreate --remove-orphans",
