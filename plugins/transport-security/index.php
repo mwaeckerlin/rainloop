@@ -53,15 +53,16 @@ class TransportSecurityPlugin extends AbstractPlugin
 		if (\strlen($sFolder) && \strlen($sUid) && \ctype_digit($sUid)) {
 			$oActions    = \RainLoop\Api::Actions();
 			$oAccount    = $oActions->getAccountFromToken();
-			$oMailClient = $oActions->MailClient();
-			if (!$oMailClient->IsLoggined()) {
+			// the login state belongs to the IMAP client: SnappyMail 3
+			// dropped IsLoggined() from MailClient
+			$oImap = $oActions->ImapClient();
+			if (!$oImap->IsLoggined()) {
 				$oAccount->ImapConnectAndLogin(
 					$oActions->Plugins(),
-					$oMailClient->ImapClient(),
+					$oImap,
 					$oActions->Config()
 				);
 			}
-			$oImap = $oMailClient->ImapClient();
 			$oImap->FolderSelect($sFolder);
 			// Fetch just the one header (BODY.PEEK — never sets \Seen).
 			$aFetch = $oImap->Fetch(
